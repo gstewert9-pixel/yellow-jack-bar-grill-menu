@@ -301,11 +301,24 @@ const store=SB?{
       freeW:r.free_water,wCredit:+r.water_credit,total:+r.total}));
   },
   async add(o){
-    const {error}=await SB.from("orders").insert({seller_name:user.name,seller_avatar:user.avatar||null,note:o.note||null,lines:o.lines,
-      count:o.count,subtotal:o.sub,auto_pct:o.autoPct,auto_discount:o.autoAmt,extra_pct:o.pct,extra_discount:o.extraAmt,
-      free_water:o.freeW,water_credit:o.wCredit,total:o.total});
+    const {error}=await SB.from("orders").insert({
+      seller_id:user.id,
+      seller_name:user.name,
+      seller_avatar:user.avatar||null,
+      note:o.note||null,
+      lines:o.lines,
+      count:o.count,
+      subtotal:o.sub,
+      auto_pct:o.autoPct,
+      auto_discount:o.autoAmt,
+      extra_pct:o.pct,
+      extra_discount:o.extraAmt,
+      free_water:o.freeW,
+      water_credit:o.wCredit,
+      total:o.total
+    });
     if(error) throw error;
-  },
+},
   async remove(id){const {error}=await SB.from("orders").delete().eq("id",id); if(error) throw error},
   async wipe(){}
 }:{
@@ -473,14 +486,57 @@ $("gRetry").onclick=()=>handle(sessionNow);
 let sessionNow=null;
 async function handle(session){
   sessionNow=session;
-  if(!session){user=null;gate("login");return}
+
+  if(!session){
+    user=null;
+    $("who").hidden=true;
+    gate("login");
+    return;
+  }
+
   const m=session.user.user_metadata||{};
-  user={id:session.user.id,name:m.full_name||m.name||m.user_name||"Staff",avatar:m.avatar_url||m.picture||""};
-  const {data,error}=await SB.from("staff").select("user_id").eq("user_id",user.id).maybeSingle();
-  if(error){gate("error","Could not check your access: "+error.message);return}
-  if(!data){gate("pending");return}
-  $("gate").hidden=true; $("app").hidden=false; $("nav").hidden=false; $("who").hidden=false;
-  $("uname").textContent=user.name; $("av").hidden=!user.avatar; if(user.avatar)$("av").src=user.avatar;
+
+  user={
+    id:session.user.id,
+    name:m.full_name||m.name||m.user_name||"Staff",
+    avatar:m.avatar_url||m.picture||""
+  };
+
+  const {data,error}=await SB
+    .from("staff")
+    .select("user_id,name,role")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(error){
+    gate("error","Could not verify staff access: "+error.message);
+    return;
+  }
+
+  if(!data || !["owner","staff"].includes(data.role)){
+    gate("pending");
+    return;
+  }
+
+  user.role=data.role;
+  user.name=data.name||user.name;
+
+  $("gate").hidden=true;
+  $("app").hidden=false;
+  $("nav").hidden=false;
+  $("who").hidden=false;
+
+  $("uname").textContent=user.name+
+    (user.role==="owner"?" (Owner)":"");
+
+  $("av").hidden=!user.avatar;
+
+  if(user.avatar){
+    $("av").src=user.avatar;
+  }
+
+  $("wipe").hidden=user.role!=="owner";
+
   show("register");
 }
 
