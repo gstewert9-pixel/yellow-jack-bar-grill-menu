@@ -484,61 +484,59 @@ $("gCopy").onclick=()=>{try{navigator.clipboard.writeText(user.id);$("gCopy").te
 $("gRetry").onclick=()=>handle(sessionNow);
 
 let sessionNow=null;
-async function handle(session){
-  sessionNow=session;
 
-  if(!session){
-    user=null;
-    $("who").hidden=true;
+async function handle(session){
+  sessionNow = session;
+
+  if (!session) {
+    user = null;
     gate("login");
     return;
   }
 
-  const m=session.user.user_metadata||{};
+  const m = session.user.user_metadata || {};
 
-  user={
-    id:session.user.id,
-    name:m.full_name||m.name||m.user_name||"Staff",
-    avatar:m.avatar_url||m.picture||""
+  user = {
+    id: session.user.id,
+    name: m.full_name || m.name || m.user_name || "Staff",
+    avatar: m.avatar_url || m.picture || ""
   };
 
-  const {data,error}=await SB
-    .from("staff")
-    .select("user_id,name,role")
-    .eq("user_id",user.id)
-    .maybeSingle();
+  const { data, error } = await SB.functions.invoke(
+    "verify-discord-role",
+    {
+      headers: {
+        Authorization: "Bearer " + session.access_token
+      }
+    }
+  );
 
-  if(error){
-    gate("error","Could not verify staff access: "+error.message);
-    return;
-  }
-
-  if(!data || !["owner","staff"].includes(data.role)){
+  if (error || !data || !data.success) {
     gate("pending");
     return;
   }
 
-  user.role=data.role;
-  user.name=data.name||user.name;
+  user.role = data.role;
+  user.name = data.name || user.name;
 
-  $("gate").hidden=true;
-  $("app").hidden=false;
-  $("nav").hidden=false;
-  $("who").hidden=false;
+  $("gate").hidden = true;
+  $("app").hidden = false;
+  $("nav").hidden = false;
+  $("who").hidden = false;
 
-  $("uname").textContent=user.name+
-    (user.role==="owner"?" (Owner)":"");
+  $("uname").textContent = user.name;
+  $("av").hidden = !user.avatar;
 
-  $("av").hidden=!user.avatar;
-
-  if(user.avatar){
-    $("av").src=user.avatar;
+  if (user.avatar) {
+    $("av").src = user.avatar;
   }
 
-  $("wipe").hidden=user.role!=="owner";
+  $("wipe").hidden = user.role !== "owner";
+  $("whoWrap").hidden = user.role !== "owner";
 
   show("register");
 }
+
 
 /* ---------- start ---------- */
 if(SUPABASE_URL&&!SB){
